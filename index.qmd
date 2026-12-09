@@ -365,69 +365,6 @@ pl25 <- plot_smr(
 pl25
 ```
 
-
-##Comparación de medias mediante Tukey
-
-```{r}
-# Comparación de medias mediante Tukey
-# Nivel de significancia del 5 %
-
-# Primera evaluación - Día 5
-
-tukey5 <- multcomp::cld(
-  emmeans(av5, ~ condiciones * sustrato),
-  adjust = "tukey",
-  Letters = letters,
-  decreasing = TRUE
-)
-
-tukey5
-
-# Segunda evaluación - Día 10
-
-tukey10 <- multcomp::cld(
-  emmeans(av10, ~ condiciones * sustrato),
-  adjust = "tukey",
-  Letters = letters,
-  decreasing = TRUE
-)
-
-tukey10
-
-# Tercera evaluación - Día 15
-
-tukey15 <- multcomp::cld(
-  emmeans(av15, ~ condiciones * sustrato),
-  adjust = "tukey",
-  Letters = letters,
-  decreasing = TRUE
-)
-
-tukey15
-
-# Cuarta evaluación - Día 20
-
-tukey20 <- multcomp::cld(
-  emmeans(av20, ~ condiciones * sustrato),
-  adjust = "tukey",
-  Letters = letters,
-  decreasing = TRUE
-)
-
-tukey20
-
-# Quinta evaluación - Día 25
-
-tukey25 <- multcomp::cld(
-  emmeans(av25, ~ condiciones * sustrato),
-  adjust = "tukey",
-  Letters = letters,
-  decreasing = TRUE
-)
-
-tukey25
-```
-
 Gráfico del crecimiento durante las evaluaciones
 
 ```{r}
@@ -538,83 +475,59 @@ ggsave(
 ```{r}
 # Análisis de variancia
 
-if (dplyr::n_distinct(na.omit(fb$nhoj_25)) > 1) {
+av_hojas <- aov(
+  nhoj_25 ~ block + condiciones * sustrato,
+  data = fb
+)
 
-  av_hojas <- aov(
-    nhoj_25 ~ block + condiciones * sustrato,
-    data = fb
-  )
+anova(av_hojas)
 
-  print(anova(av_hojas))
+# Comparación de medias
 
-  # Comparación de medias
+mc_hojas <- emmeans(av_hojas, ~ condiciones * sustrato)
 
-  mc_hojas <- emmeans(av_hojas, ~ condiciones * sustrato)
+# Letras de significancia
 
-  # Letras de significancia
-
+if (sigma(av_hojas) > 1e-10) {
   tab_hojas <- multcomp::cld(
     mc_hojas,
     adjust = "tukey",
     Letters = letters,
     decreasing = TRUE
   )
-
-  print(tab_hojas)
-
-  # Representación gráfica
-  # Interacción iluminación × sustrato
-
-  pl_hojas <- plot_smr(
-    data = tab_hojas,
-    type = "bar",
-    x = "condiciones",
-    y = "emmean",
-    group = "sustrato",
-    error = "SE",
-    sig = ".group",
-    ylab = "Número de hojas verdaderas",
-    xrotation = c(0, 1, 1)
-  )
-
 } else {
-
-  # Análisis descriptivo cuando no existe variabilidad
-
-  tab_hojas <- fb %>%
-    group_by(condiciones, sustrato) %>%
-    summarise(
-      emmean = mean(nhoj_25, na.rm = TRUE),
-      SE = 0,
-      .groups = "drop"
-    ) %>%
-    mutate(.group = "a*")
-
-  print(tab_hojas)
-
-  pl_hojas <- plot_smr(
-    data = tab_hojas,
-    type = "bar",
-    x = "condiciones",
-    y = "emmean",
-    group = "sustrato",
-    error = "SE",
-    sig = ".group",
-    ylab = "Número de hojas verdaderas",
-    xrotation = c(0, 1, 1)
-  ) +
-    ggplot2::labs(
-      caption = "* Medias idénticas; no se aplicó la prueba de Tukey."
-    )
+  tab_hojas <- as.data.frame(mc_hojas) %>%
+    mutate(.group = "a*", SE = 0)
 }
 
-pl_hojas <- pl_hojas +
+tab_hojas
+
+# Representación gráfica
+# Interacción iluminación × sustrato
+
+pl_hojas <- plot_smr(
+  data = tab_hojas,
+  type = "bar",
+  x = "condiciones",
+  y = "emmean",
+  group = "sustrato",
+  error = "SE",
+  sig = ".group",
+  ylab = "Número de hojas verdaderas",
+  xrotation = c(0, 1, 1)
+) +
   ggplot2::labs(
     title = "Número de hojas verdaderas - Día 25",
     x = "Condiciones de iluminación",
     y = "Número de hojas verdaderas",
-    fill = "Sustrato"
-  )
+    fill = "Sustrato",
+    caption = if (any(tab_hojas$.group == "a*"))
+      "* Medias idénticas; Tukey no aplicable."
+  ) +
+  scale_fill_manual(values = c(
+    "aserrín" = "#FC8D62",
+    "tierra_agrícola" = "#66C2A5"
+  ))
 
 pl_hojas
 ```
@@ -623,493 +536,133 @@ pl_hojas
 # Multivariate
 
 ```{r}
-#| label: multivariate
-#| fig-width: 7
-#| fig-height: 6
-#| dpi: 300
-#| out-width: "100%"
-
-library(factoextra)
 library(FactoMineR)
-library(dplyr)
-library(tidyr)
-library(tibble)
+library(factoextra)
 library(cowplot)
-library(ggplot2)
-library(ggrepel)
 library(knitr)
 
-# Preparación de la base de datos
-
 dtx <- fb %>%
-  dplyr::select(
-    plots, condiciones, sustrato,
-    altp_5, altp_10, altp_15,
-    altp_20, altp_25
-  ) %>%
-  mutate(
-    condiciones = as.factor(condiciones),
-    sustrato = as.factor(sustrato),
-    plots = as.character(plots)
-  ) %>%
-  unite(
-    "rowname",
-    c("plots", "condiciones", "sustrato"),
-    remove = FALSE,
-    sep = "-"
-  ) %>%
+  dplyr::select(plots, condiciones, sustrato,
+                altp_5, altp_10, altp_15,
+                altp_20, altp_25) %>%
+  mutate(across(c(condiciones, sustrato), as.factor)) %>%
+  unite("rowname", c("plots", "condiciones", "sustrato"),
+        remove = FALSE, sep = "-") %>%
   dplyr::select(-plots) %>%
   column_to_rownames() %>%
   as.data.frame()
 
 str(dtx)
 
-# Análisis de componentes principales
+mv <- dtx %>%
+  PCA(scale.unit = TRUE,
+      graph = FALSE,
+      quali.sup = c(1, 2))
 
-mv <- PCA(
-  dtx,
-  scale.unit = TRUE,
-  graph = FALSE,
-  quali.sup = c(1, 2)
-)
+# Gráfico A
 
-# Porcentaje de varianza explicada
-
-dim1 <- round(mv$eig[1, 2], 2)
-dim2 <- round(mv$eig[2, 2], 2)
-
-eje_x <- paste0("Dim 1 (", dim1, "%)")
-eje_y <- paste0("Dim 2 (", dim2, "%)")
-
-# Tema gráfico general
-
-tema_pca <- theme_minimal(base_size = 13) +
-  theme(
-    plot.title = element_text(
-      size = 18,face = "bold",hjust = 0, color = "#203040"),
-    axis.title = element_text(size = 12,color = "#455A64"),
-    axis.text = element_text(size = 11,color = "#455A64"),
-    panel.background = element_rect(fill = "#F7F7F7",color = NA),
-    panel.grid.major = element_line(
-      color = "#DDDDDD",linewidth = 0.3), panel.grid.minor = element_blank(),
-    legend.title = element_text(size = 11,face = "bold"),
-    legend.text = element_text(size = 10), plot.background = element_rect(
-      fill = "white", color = NA ),
-    plot.margin = margin(15, 20, 15, 15)
-  )
-
-# Coordenadas de las variables
-
-variables <- as.data.frame(mv$var$coord) %>%
-  rownames_to_column("variable")
-
-variables$cos2 <- rowSums(
-  mv$var$cos2[, 1:2, drop = FALSE]
-)
-
-# Círculo de correlaciones
-
-circulo <- data.frame(angulo = seq(0, 2*pi, length.out = 500)) %>%
-  mutate(
-    x = cos(angulo),
-    y = sin(angulo)
-  )
-
-# GRÁFICO A: Círculo de correlaciones
-
-var <- ggplot(
-  variables,
-  aes(x = Dim.1, y = Dim.2)) +
-  geom_path(data = circulo,aes(x = x, y = y),inherit.aes = FALSE,color = "black",linewidth = 0.6
-  ) +
-  geom_hline(yintercept = 0,linetype = "dashed",color = "grey35") +
-  geom_vline(xintercept = 0,linetype = "dashed",color = "grey35") +
-  geom_segment(aes(
-      x = 0,
-      y = 0,
-      xend = Dim.1,
-      yend = Dim.2),
-    arrow = grid::arrow(length = grid::unit(0.22, "cm")),
-    color = "black",linewidth = 0.7) +
-  geom_text_repel(
-    aes(label = variable),
-    size = 4,
-    color = "black",
-    max.overlaps = Inf,
-    seed = 123
-  ) +
-  scale_x_continuous(
-    breaks = seq(-1, 1, 0.5)
-  ) +
-  scale_y_continuous(
-    breaks = seq(-1, 1, 0.5)
-  ) +
-  coord_fixed(
-    xlim = c(-1.15, 1.15),
-    ylim = c(-1.15, 1.15)
-  ) +
-  labs(
-    title = "PCA graph of variables",
-    x = eje_x,
-    y = eje_y
-  ) +
-  tema_pca
+var <- mv %>%
+  fviz_pca_var(col.var = "black",
+               col.circle = "black",
+               repel = TRUE,
+               labelsize = 3,
+               title = "PCA graph of variables")
 
 var
 
-# GRÁFICO B: Calidad de representación
+# Gráfico B
 
-cos <- ggplot(
-  variables,
-  aes(x = Dim.1, y = Dim.2)
-) +
-  geom_path(
-    data = circulo,
-    aes(x = x, y = y),
-    inherit.aes = FALSE,
-    color = "black",
-    linewidth = 0.6
-  ) +
-  geom_hline(
-    yintercept = 0,
-    linetype = "dashed",
-    color = "grey35"
-  ) +
-  geom_vline(
-    xintercept = 0,
-    linetype = "dashed",
-    color = "grey35"
-  ) +
-  geom_segment(
-    aes(
-      x = 0,
-      y = 0,
-      xend = Dim.1,
-      yend = Dim.2,
-      color = cos2
-    ),
-    arrow = grid::arrow(
-      length = grid::unit(0.22, "cm")
-    ),
-    linewidth = 0.9
-  ) +
-  geom_text_repel(
-    aes(
-      label = variable,
-      color = cos2
-    ),
-    size = 4,
-    max.overlaps = Inf,
-    show.legend = FALSE,
-    seed = 123
-  ) +
-  scale_color_gradientn(
-    colors = c(
-      "#007F8B",
-      "#E7B800",
-      "#D73027"
-    ),
-    name = "cos2"
-  ) +
-  scale_x_continuous(
-    breaks = seq(-1, 1, 0.5)
-  ) +
-  scale_y_continuous(
-    breaks = seq(-1, 1, 0.5)
-  ) +
-  coord_fixed(
-    xlim = c(-1.15, 1.15),
-    ylim = c(-1.15, 1.15)
-  ) +
-  labs(
-    title = "PCA graph of variables (cos2)",
-    x = eje_x,
-    y = eje_y
-  ) +
-  tema_pca +
-  theme(
-    legend.position = "right",
-    legend.key.height = grid::unit(1, "cm")
-  )
+cos <- mv %>%
+  fviz_pca_var(col.var = "cos2",
+               col.circle = "black",
+               gradient.cols = c("red", "forestgreen", "blue"),
+               repel = TRUE,
+               labelsize = 3)
 
 cos
 
-# GRÁFICO C: Individuos
-# ====================================
+# Gráfico C
 
-# Coordenadas de las unidades experimentales
-
-ind_data <- as.data.frame(mv$ind$coord) %>%
-  rownames_to_column("individuo")
-
-# Incorporar los factores experimentales
-
-factores <- dtx %>%
-  rownames_to_column("individuo") %>%
-  dplyr::select(
-    individuo,
-    condiciones,
-    sustrato
-  )
-
-ind_data <- ind_data %>%
-  left_join(factores, by = "individuo")
-
-# Representación gráfica
-
-ind <- ggplot(
-  ind_data,
-  aes(
-    x = Dim.1,
-    y = Dim.2,
-    color = sustrato
-  )
-) +
-  geom_hline(
-    yintercept = 0,
-    linetype = "dashed",
-    color = "grey35"
-  ) +
-  geom_vline(
-    xintercept = 0,
-    linetype = "dashed",
-    color = "grey35"
-  ) +
-  geom_point(
-    aes(shape = sustrato),
-    size = 3
-  ) +
-  geom_text_repel(
-    aes(label = individuo),
-    size = 3.5,
-    max.overlaps = Inf,
-    show.legend = FALSE,
-    seed = 123
-  ) +
-  scale_color_manual(
-    values = c(
-      "#C0392B",
-      "#007F8B"
-    )
-  ) +
-  scale_x_continuous(
-    expand = expansion(mult = 0.25)
-  ) +
-  scale_y_continuous(
-    expand = expansion(mult = 0.25)
-  ) +
-  labs(
-    title = "PCA graph of individuals",
-    x = eje_x,
-    y = eje_y,
-    color = "Sustrato",
-    shape = "Sustrato"
-  ) +
-  tema_pca +
-  theme(
-    legend.position = "bottom",
-    aspect.ratio = 1
-  )
+ind <- mv %>%
+  fviz_pca_ind(habillage = dtx$condiciones,
+               palette = c("blue", "red"),
+               repel = TRUE,
+               labelsize = 3,
+               addEllipses = FALSE)
 
 ind
 
-
-# Información de los componentes
+# Información del PCA
 
 pcainfo <- factoextra::get_pca_var(mv)
 
 pcainfo
 
-# Correlación de las variables
-
 pcainfo$cor %>%
-  kable(digits = 3,caption = "Variable correlations")
-
-# Contribución de las variables
+  kable(digits = 3, caption = "Correlación de las variables")
 
 pcainfo$contrib %>%
-  kable(digits = 3,caption = "Variable Contribution")
-
-# Calidad de representación
+  kable(digits = 3, caption = "Contribución de las variables")
 
 pcainfo$cos2 %>%
-  kable(digits = 3,caption = "Variable Cos2")
-
-# Porcentaje de varianza explicada
-
-mv$eig %>%
-  kable(digits = 2,caption = "Percentage of explained variance")
+  kable(digits = 3, caption = "Cos2 de las variables")
 
 # Análisis de conglomerados
 
-set.seed(123)
+cls <- mv %>% HCPC(nb.clust = 2, graph = FALSE)
 
-cls <- HCPC(
-  mv,nb.clust = -1,graph = FALSE)
-
-# GRÁFICO D: Factor map
-
-# Coordenadas del PCA
+# Gráfico D: Factor map
 
 map_data <- as.data.frame(mv$ind$coord) %>%
-  rownames_to_column("individuo")
-
-# Identificación de los conglomerados
-
-grupos <- as.data.frame(cls$data.clust) %>%
-  rownames_to_column("individuo") %>%
-  dplyr::select(individuo, clust)
-
-# Unión de coordenadas y conglomerados
-
-map_data <- map_data %>%
-  left_join(grupos, by = "individuo") %>%
-  mutate(clust = factor(paste("cluster", clust))
+  rownames_to_column("tratamiento") %>%
+  left_join(
+    cls$data.clust %>%
+      rownames_to_column("tratamiento") %>%
+      dplyr::select(tratamiento, clust),
+    by = "tratamiento"
   )
 
-# Colores de los conglomerados
-
-colores <- rep(
-  c(
-    "#222222",
-    "#D65A78",
-    "#579C36",
-    "#377EB8",
-    "#984EA3"
-  ),
-  length.out = nlevels(map_data$clust)
-)
-
-# Construcción del mapa factorial
-
-map_plot <- ggplot(
-  map_data,
-  aes(x = Dim.1,y = Dim.2,color = clust)
-) +
-  geom_hline(yintercept = 0,linetype = "dashed",linewidth = 0.5,color = "grey35") +
-  geom_vline(xintercept = 0,linetype = "dashed",linewidth = 0.5,color = "grey35") +
-  geom_point(size = 2.8) +
-  geom_text_repel(
-    aes(label = individuo),
-    size = 3.5,
-    max.overlaps = Inf,
-    segment.color = NA,
-    show.legend = FALSE,
-    seed = 123
+map <- ggplot(map_data,
+              aes(Dim.1, Dim.2, color = clust)) +
+  geom_point(size = 2) +
+  ggrepel::geom_text_repel(
+    aes(label = tratamiento), size = 3
   ) +
-  scale_color_manual(values = colores) +
-  scale_x_continuous(expand = expansion(mult = 0.25)) +
-  scale_y_continuous(
-    expand = expansion(mult = 0.25)
-  ) +
-  labs(
-    title = "Factor map",
-    x = eje_x,
-    y = eje_y,
-    color = NULL
-  ) +
-  theme_bw(base_size = 13) +
-  theme(
-    panel.grid = element_blank(),
-    panel.border = element_rect(
-      color = "black",
-      fill = NA,
-      linewidth = 0.7
-    ),
-    plot.title = element_text(
-      hjust = 0.5,
-      face = "bold",
-      size = 18,
-      color = "#203040"
-    ),
-    axis.title = element_text(size = 12),
-    axis.text = element_text(
-      color = "black",
-      size = 11
-    ),
-    legend.position = "inside",
-    legend.position.inside = c(0.02, 0.98),
-    legend.justification = c(0, 1),
-    legend.background = element_rect(fill = "white",color = "black",linewidth = 0.4),
-    legend.text = element_text(size = 10),aspect.ratio = 1, plot.margin = margin(15, 20, 15, 15))
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  scale_color_manual(values = c("black", "red"),
+                     labels = c("cluster 1", "cluster 2")) +
+  labs(title = "Factor map",
+       x = paste0("Dim 1 (", round(mv$eig[1, 2], 2), "%)"),
+       y = paste0("Dim 2 (", round(mv$eig[2, 2], 2), "%)"),
+       color = NULL) +
+  theme_bw() +
+  theme(panel.grid = element_blank())
 
-map_plot
-
-# Resultados del análisis de clusters
-
-# Árbol de clasificación
+map 
 
 cls$call$t$tree
 
-# Agrupación de individuos
-
 cls$data.clust %>%
-  kable(digits = 2,caption = "Cluster membership of each individual")
+  kable(digits = 2, caption = "Grupo de cada tratamiento")
 
-# Variables cuantitativas por conglomerado
-
-if (!is.null(cls$desc.var$quanti)) {
-
-  cls$desc.var$quanti %>%
-    kable(digits = 3,caption = "Quantitative variables characterizing each cluster") %>%
-    print()
-}
-
-# Variables categóricas por conglomerado
-
-if (!is.null(cls$desc.var$category)) {
-  cls$desc.var$category %>%kable(caption = "Categorical variables significantly by cluster") %>%
-    print()
-}
-
-# Número de individuos por conglomerado
+cls$desc.var$quanti %>%
+  kable(digits = 3,caption = "Variables cuantitativas que caracterizan a cada grupo")
 
 table(cls$data.clust$clust) %>%
-  kable(caption = "Number of individuals assigned to each cluster")
+  kable(col.names = c("Grupo", "Tratamientos"),caption = "Tratamientos por grupo")
 
 # Unión de los cuatro gráficos
 
-grafico_final <- cowplot::plot_grid(var,cos,ind,map_plot,ncol = 2,nrow = 2,labels = c("a", "b", "c", "d"),label_size = 20,label_fontface = "bold",label_x = 0.02,label_y = 0.99)
+grafico_final <- list(var, cos, ind, map) %>%
+  plot_grid(plotlist = ., ncol = 2, labels = "auto")
 
-# Crear carpeta
+dir.create("manuscript", showWarnings = FALSE)
 
-dir.create("manuscript",showWarnings = FALSE,recursive = TRUE)
+ggsave(plot = grafico_final,"manuscript/multivariado.jpg",
+       units = "cm",width = 30,height = 30,dpi = 300)
 
-# Exportar gráfico A
-
-ggsave(
-  filename = "manuscript/PCA_variables.jpg",
-  plot = var,width = 20,height = 18,units = "cm",dpi = 300,bg = "white")
-
-# Exportar gráfico B
-
-ggsave(
-  filename = "manuscript/PCA_cos2.jpg",
-  plot = cos,width = 20,height = 18,units = "cm",dpi = 300,bg = "white")
-
-# Exportar gráfico C
-
-ggsave(
-  filename = "manuscript/PCA_individuals.jpg",
-  plot = ind,width = 20,height = 18,units = "cm",dpi = 300,bg = "white")
-
-# Exportar gráfico D
-
-ggsave(
-  filename = "manuscript/Factor_map.jpg",
-  plot = map_plot,width = 20,height = 18,units = "cm",dpi = 300,bg = "white")
-
-# Exportar gráfico multivariado completo
-
-ggsave(
-  filename = "manuscript/multivariate.jpg",
-  plot = grafico_final,units = "cm",width = 36,height = 34,dpi = 300,bg = "white")
-
-# Mostrar gráfico multivariado final
-
-knitr::include_graphics(
-  "manuscript/multivariate.jpg"
-)
+include_graphics("manuscript/multivariado.jpg")
 ```
 
 # References
