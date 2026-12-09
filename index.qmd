@@ -1,0 +1,580 @@
+---
+# title: "Efecto de la iluminación y el sustrato en el crecimiento del frijol caupí"
+format:
+  html:
+    toc: true
+    toc-expand: true
+    toc-depth: 4
+    toc-location: left
+    number-sections: true
+    self-contained: true
+    code-fold: false
+editor_options: 
+  chunk_output_type: console
+execute: 
+  warning: false
+  message: false
+  echo: true
+---
+
+# Project Setup
+
+```{r}
+#| label: setup
+
+source('https://inkaverse.com/setup.r')
+
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(emmeans)
+library(ggplot2)
+library(writexl)
+```
+
+# Data import
+
+```{r}
+fb <- read_sheet(
+  "https://docs.google.com/spreadsheets/d/1BJmIAWSB82nVyyevlJgbmKFNpSFUB6n-n65cmoKmLZ4/edit?usp=sharing",
+  sheet = "fb"
+) %>%
+  mutate(across(c(1:10), as.factor))
+
+fb %>% str()
+```
+
+```{r}
+library(readxl)
+Promedios_frijol_caupi <- read_excel("Promedios_frijol_caupi.xlsx")
+View(Promedios_frijol_caupi)
+```
+
+
+```{r}
+#| label: data-processing
+
+fb <- fb %>%
+  mutate(
+    altp_5 = rowMeans(
+      across(starts_with("altp_5_")),
+      na.rm = TRUE),
+
+    altp_10 = rowMeans(
+      across(starts_with("altp_10_")),
+      na.rm = TRUE),
+
+    altp_15 = rowMeans(
+      across(starts_with("altp_15_")),
+      na.rm = TRUE),
+
+    altp_20 = rowMeans(
+      across(starts_with("altp_20_")),
+      na.rm = TRUE),
+
+    altp_25 = rowMeans(
+      across(starts_with("altp_25_")),
+      na.rm = TRUE),
+
+    nhoj_25 = rowMeans(
+      across(starts_with("nhoj_25_")),
+      na.rm = TRUE)
+  ) %>%
+  dplyr::select(
+    plots, ntreat, block,
+    condiciones, sustrato,
+    altp_5, altp_10, altp_15,
+    altp_20, altp_25, nhoj_25
+  )
+
+fb %>% str()
+
+fb %>% knitr::kable(digits = 2)
+```
+
+```{r}
+write_xlsx(fb, "Promedios_frijol_caupi.xlsx")
+```
+
+# Modelo
+
+$$Y=\text{Bloque}+C+S+C*S+\varepsilon$$
+Donde:
+- Y: altura promedio de planta.
+- C: condiciones de iluminación.
+- S: tipo de sustrato.
+- C × S: interacción entre ambos factores.
+- ε: error experimental.
+
+Primera evaluación — Día 5
+```{r}
+av5 <- aov(
+  altp_5 ~ block + condiciones*sustrato, fb
+)
+
+anova(av5)
+
+mc5 <- emmeans(av5, ~ condiciones*sustrato) %>%
+  as.data.frame()
+
+mc5
+
+plot_smr(mc5,
+         type = "bar",
+         y = "emmean",
+         x = "condiciones",
+         group = "sustrato") +
+  labs(
+    title = "Altura de planta - Día 5",
+    x = "Condiciones de iluminación",
+    y = "Altura de planta (cm)"
+  )
+```
+
+Segunda evaluación — Día 10
+```{r}
+av10 <- aov(
+  altp_10 ~ block + condiciones*sustrato, fb
+)
+
+anova(av10)
+
+mc10 <- emmeans(av10, ~ condiciones*sustrato) %>%
+  as.data.frame()
+
+mc10
+
+plot_smr(mc10,
+         type = "bar",
+         y = "emmean",
+         x = "condiciones",
+         group = "sustrato") +
+  labs(
+    title = "Altura de planta - Día 10",
+    x = "Condiciones de iluminación",
+    y = "Altura de planta (cm)"
+  )
+```
+
+Tercera evaluación — Día 15
+```{r}
+av15 <- aov(
+  altp_15 ~ block + condiciones*sustrato, fb
+)
+
+anova(av15)
+
+mc15 <- emmeans(av15, ~ condiciones*sustrato) %>%
+  as.data.frame()
+
+mc15
+
+plot_smr(mc15,
+         type = "bar",
+         y = "emmean",
+         x = "condiciones",
+         group = "sustrato") +
+  labs(
+    title = "Altura de planta - Día 15",
+    x = "Condiciones de iluminación",
+    y = "Altura de planta (cm)"
+  )
+```
+
+Cuarta evaluación — Día 20
+```{r}
+av20 <- aov(
+  altp_20 ~ block + condiciones*sustrato, fb
+)
+
+anova(av20)
+
+mc20 <- emmeans(av20, ~ condiciones*sustrato) %>%
+  as.data.frame()
+
+mc20
+
+plot_smr(mc20,
+         type = "bar",
+         y = "emmean",
+         x = "condiciones",
+         group = "sustrato") +
+  labs(
+    title = "Altura de planta - Día 20",
+    x = "Condiciones de iluminación",
+    y = "Altura de planta (cm)"
+  )
+```
+
+Quinta evaluación — Día 25
+```{r}
+av25 <- aov(
+  altp_25 ~ block + condiciones*sustrato, fb
+)
+
+anova(av25)
+
+mc25 <- emmeans(av25, ~ condiciones*sustrato) %>%
+  as.data.frame()
+
+mc25
+
+plot_smr(mc25,
+         type = "bar",
+         y = "emmean",
+         x = "condiciones",
+         group = "sustrato") +
+  labs(
+    title = "Altura de planta - Día 25",
+    x = "Condiciones de iluminación",
+    y = "Altura de planta (cm)"
+  )
+```
+
+Comparación de medias mediante Tukey
+```{r}
+pairs(emmeans(av5, ~ condiciones*sustrato),
+      adjust = "tukey")
+
+pairs(emmeans(av10, ~ condiciones*sustrato),
+      adjust = "tukey")
+
+pairs(emmeans(av15, ~ condiciones*sustrato),
+      adjust = "tukey")
+
+pairs(emmeans(av20, ~ condiciones*sustrato),
+      adjust = "tukey")
+
+pairs(emmeans(av25, ~ condiciones*sustrato),
+      adjust = "tukey")
+```
+
+Gráfico del crecimiento durante las evaluaciones
+
+```{r}
+mc <- bind_rows(
+  mutate(mc5, dia = 5),
+  mutate(mc10, dia = 10),
+  mutate(mc15, dia = 15),
+  mutate(mc20, dia = 20),
+  mutate(mc25, dia = 25)
+)
+
+ggplot(mc, aes(x = dia,
+               y = emmean,
+               color = condiciones,
+               linetype = sustrato,
+               group = interaction(condiciones,
+                                   sustrato))) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  geom_errorbar(
+    aes(ymin = lower.CL,
+        ymax = upper.CL),
+    width = 0.4
+  ) +
+  scale_x_continuous(
+    breaks = c(5, 10, 15, 20, 25)
+  ) +
+  labs(
+    title = "Crecimiento del frijol caupí",
+    x = "Días de evaluación",
+    y = "Altura de planta (cm)",
+    color = "Iluminación",
+    linetype = "Sustrato"
+  ) +
+  theme_bw()
+```
+
+# Interacción iluminación × sustrato
+```{r}
+#| label: growth
+mc <- bind_rows(mutate(mc5, dia = 5), mutate(mc10, dia = 10),
+                mutate(mc15, dia = 15), mutate(mc20, dia = 20),
+                mutate(mc25, dia = 25)) %>%
+  mutate(tratamiento = interaction(condiciones, sustrato, sep = " / "))
+crecimiento <- ggplot(mc, aes(dia, emmean, color = tratamiento,
+                              group = tratamiento)) +
+  geom_line() + geom_point(size = 2) +
+  geom_errorbar(aes(ymin = lower.CL, ymax = upper.CL), width = 0.4) +
+  scale_x_continuous(breaks = c(5, 10, 15, 20, 25)) +
+  labs(x = "Días", y = "Altura (cm)", color = "Tratamiento") +
+  theme_bw() + theme(legend.position = "bottom")
+crecimiento
+ggsave("crecimiento.png", crecimiento, width = 9, height = 6, dpi = 300)
+```
+
+#Número de hojas verdaderas
+```{r}
+hojas <- fb %>%
+  group_by(condiciones, sustrato) %>%
+  summarise(
+    media = mean(nhoj_25),
+    .groups = "drop"
+  )
+
+hojas
+
+ggplot(hojas, aes(x = condiciones,
+                  y = media,
+                  fill = sustrato)) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "Número de hojas verdaderas",
+    x = "Condiciones de iluminación",
+    y = "Número de hojas",
+    fill = "Sustrato"
+  ) +
+  theme_bw()
+```
+
+# Multivariate
+
+```{r}
+
+library(factoextra)
+library(FactoMineR)
+library(dplyr)
+library(tidyr)
+library(tibble)
+library(cowplot)
+library(ggplot2)
+library(knitr)
+
+dtx <- fb %>%
+  dplyr::select(
+    plots, condiciones, sustrato,
+    altp_5, altp_10, altp_15,
+    altp_20, altp_25
+  ) %>%
+  mutate(
+    condiciones = as.factor(condiciones),
+    sustrato = as.factor(sustrato),
+    plots = as.character(plots)
+  ) %>%
+  unite("rowname",
+        c("plots", "condiciones", "sustrato"),
+        remove = FALSE, sep = "-") %>%
+  dplyr::select(-plots) %>%
+  column_to_rownames() %>%
+  as.data.frame()
+
+str(dtx)
+
+# Análisis de componentes principales
+
+mv <- dtx %>%
+  PCA(scale.unit = TRUE,
+      graph = FALSE,
+      quali.sup = c(1, 2))
+
+# Gráfico de variables
+
+var <- mv %>%
+  fviz_pca_var(
+    repel = TRUE,
+    labelsize = 3
+  )
+
+var
+
+# Calidad de representación de las variables
+
+cos <- mv %>%
+  fviz_pca_var(
+    col.var = "cos2",
+    gradient.cols = c("#00AFBB",
+                      "#E7B800",
+                      "#FC4E07"),
+    repel = TRUE,
+    labelsize = 3
+  )
+
+cos
+
+# Gráfico de individuos
+
+ind <- mv %>%
+  fviz_pca_ind(
+    habillage = dtx$sustrato,
+    repel = TRUE,
+    labelsize = 2,
+    addEllipses = FALSE
+  )
+
+ind
+
+# Información de los componentes principales
+
+pcainfo <- factoextra::get_pca_var(mv)
+
+pcainfo
+
+pcainfo$cor %>%
+  kable(caption = "Variable correlations")
+
+pcainfo$contrib %>%
+  kable(caption = "Variable Contribution")
+
+pcainfo$cos2 %>%
+  kable(caption = "Variable Cos2")
+
+# Análisis de conglomerados
+
+cls <- mv %>%
+  HCPC(nb.clust = -1,
+       graph = FALSE)
+
+# Mapa de conglomerados
+
+map <- fviz_cluster(
+  cls,
+  repel = TRUE,
+  show.clust.cent = TRUE
+)
+
+map
+
+# Árbol de clasificación
+
+cls$call$t$tree
+
+# Agrupación de individuos
+
+cls$data.clust %>%
+  kable(caption =
+    "Cluster membership of each individual")
+
+# Variables cuantitativas por conglomerado
+
+cls$desc.var$quanti %>%
+  kable(caption =
+    "Quantitative variables characterizing each cluster")
+
+# Variables categóricas por conglomerado
+
+cls$desc.var$category %>%
+  kable(caption =
+    "Categorical variables significantly by cluster")
+
+# Número de individuos por conglomerado
+
+table(cls$data.clust$clust) %>%
+  kable(caption =
+    "Number of individuals assigned to each cluster")
+
+# Unión de los cuatro gráficos
+
+plot <- list(var, cos, ind, map) %>%
+  plot_grid(
+    plotlist = .,
+    ncol = 2,
+    labels = "auto"
+  )
+
+plot
+
+# Crear carpeta para guardar el gráfico
+
+dir.create("manuscript", showWarnings = FALSE)
+
+# Exportar gráfico multivariado
+
+ggsave(
+  plot = plot,
+  filename = "manuscript/multivariate.jpg",
+  units = "cm",
+  width = 30,
+  height = 30,
+  dpi = 300
+)
+
+include_graphics("manuscript/multivariate.jpg")
+```
+
+
+```{r}
+library(factoextra)
+
+dtx <- fb %>%
+  mutate(ger = ger_7/seeds * 100) %>% 
+  dplyr::select(c("Inoculant", "peg", "peso", "biomasa", "ger")) %>%
+  group_by(Inoculant, peg) %>% 
+  summarise(across(where(is.numeric), ~ mean(.x, na.rm = TRUE))) %>% 
+  unite("rowname", c("Inoculant", "peg"), remove = F, sep = "-") %>% 
+  column_to_rownames() %>% 
+  as.data.frame()
+
+str(dtx)
+  
+mv <- dtx %>% 
+  PCA(scale.unit = T
+      , graph = F
+      , quali.sup = c(1, 2))
+
+var <- mv %>% 
+  plot.PCA(choix = c("var"), cex=0.7)
+
+var
+
+cos <- mv %>% 
+  fviz_pca_var(col.var = "cos2"
+               , gradient.cols = inti:::paleta()
+               , repel = TRUE
+               , labelsize = 2)
+cos
+
+ind <- mv %>% 
+  plot.PCA(choix = c("ind")
+           , cex = 0.7
+           , label = "ind"
+           , invisible = "quali"
+           , col.hab = inti:::paleta()
+           , habillage = 2
+           )
+
+ind
+
+pcainfo <- factoextra::get_pca(mv); pcainfo
+
+pcainfo$cor %>% kable(caption = "Variable correlations")
+pcainfo$contrib %>% kable(caption = "Variable Contribution")
+pcainfo$cos2 %>% kable(caption = "Variable Cos2")
+
+cls <- mv %>% HCPC(nb.clust = -1, graph = FALSE)
+
+map <- \() {plot.HCPC(cls, choice = "map", draw.tree = FALSE)}
+
+cls$call$t$tree
+cls$data.clust %>% 
+  kable(caption = "Cluster membership of each individual")  
+cls$desc.var$quanti %>% 
+  kable(caption = "Quantitative variables characterizing each cluster")
+cls$desc.var$category%>% 
+  kable(caption = "Categorical variables significantly by cluster")  
+table(cls$data.clust$clust) %>% 
+  kable(caption = "Number of individuals assigned to each cluster")
+
+plot <- list(var, cos, ind, map) %>% 
+  plot_grid(plotlist = ., ncol = 2, labels = "auto") %>% 
+  ggsave(plot = ., "manuscript/multivariate.jpg", units = "cm"
+                , width = 30, height = 30)
+
+plot %>% include_graphics()
+```
+
+# References
+
+Broman, K. W., & Woo, K. H. (2017). Data organization in spreadsheets. The American Statistician, 72(1), 2–10. https://doi.org/10.1080/00031305.2017.1375989
+
+Zuur, A. F., Ieno, E. N., & Elphick, C. S. (2009). A protocol for data exploration to avoid common statistical problems. Methods in Ecology and Evolution, 1(1), 3–14. https://doi.org/10.1111/j.2041-210x.2009.00001.x
+
+Francoishusson. (2017, July 13). PCA course using FactoMineR | R-bloggers. R-bloggers. https://www.r-bloggers.com/2017/07/pca-course-using-factominer/
+
+Kozak, M., & Piepho, H. (2017). What’s normal anyway? Residual plots are more telling than significance tests when checking ANOVA assumptions. Journal of Agronomy and Crop Science, 204(1), 86–98. https://doi.org/10.1111/jac.12220
+
+Tanaka, E., & Hui, F. K. C. (2019). Symbolic formulae for linear mixed models. In Communications in computer and information science (pp. 3–21). https://doi.org/10.1007/978-981-15-1960-4_1
+
+Schielzeth, H., Dingemanse, N. J., Nakagawa, S., Westneat, D. F., Allegue, H., Teplitsky, C., Réale, D., Dochtermann, N. A., Garamszegi, L. Z., & Araya‐Ajoy, Y. G. (2020). Robustness of linear mixed‐effects models to violations of distributional assumptions. Methods in Ecology and Evolution, 11(9), 1141–1152. https://doi.org/10.1111/2041-210x.13434
+
+Jambor, H. K. (2025). A checklist for designing and improving the visualization of scientific data. Nature Cell Biology, 27(6), 879–883. https://doi.org/10.1038/s41556-025-01684-z
